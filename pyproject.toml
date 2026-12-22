@@ -1,0 +1,38 @@
+# Tool configuration for the test process (see TESTING.md). The app itself has no build step.
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+extend-exclude = [".venv", "datasets", "models", "reports", "data"]
+
+[tool.ruff.lint]
+# ruff's defaults (pyflakes + pycodestyle errors) plus flake8-bugbear: bug-finding rules, not style.
+select = ["E4", "E7", "E9", "F", "B"]
+ignore = [
+    "E731",   # small lambdas are an idiom in this codebase
+    "B905",   # zip() without strict=: lengths are equal by construction where used
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B011", "F401"]
+
+[tool.mypy]
+python_version = "3.14"
+ignore_missing_imports = true      # torch_geometric, networkx etc. ship no stubs
+check_untyped_defs = false
+warn_unused_ignores = false
+no_implicit_optional = true
+exclude = ["^\\.venv/", "^tests/", "^deploy/"]
+
+[tool.coverage.run]
+source = ["graphguard"]
+branch = true
+omit = ["graphguard/benchmark.py", "graphguard/demo.py", "graphguard/train.py", "graphguard/evaluate.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_lines = ["pragma: no cover", "if __name__ == .__main__.:", "def main\\(\\)"]
+
+[tool.bandit]
+exclude_dirs = [".venv", "tests"]

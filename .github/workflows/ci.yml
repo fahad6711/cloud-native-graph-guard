@@ -1,0 +1,61 @@
+# Graph Guard CI: the same stages as `python tools/run_tests.py` (see TESTING.md).
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      e2e:
+        description: "Also run the end-to-end tests against crAPI + Envoy (pulls ~1.5 GB of images)"
+        type: boolean
+        default: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install (CPU PyTorch + dev tools)
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-dev.txt
+      - name: Lint, security, types, unit, integration, coverage gate
+        run: python tools/run_tests.py --only lint,security,deps,types,unit,integration,coverage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-report
+          path: reports/tests/
+
+  e2e:
+    if: github.event_name == 'workflow_dispatch' && inputs.e2e
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-dev.txt
+      - name: Start crAPI behind Envoy
+        run: docker compose -f deploy/crapi/docker-compose.yml up -d --wait
+      - name: Baseline traffic and model
+        run: |
+          python deploy/crapi/traffic.py --users 5 --minutes 5 --delay 0.5
+          python -m graphguard.analyze_logs ingest --format envoy --input deploy/crapi/logs/access.log --db data/crapi.db
+          python -m graphguard.analyze_logs train --db data/crapi.db --out models/crapi --window-hours 0.0167 --baseline-fraction 0.95 --openapi deploy/crapi/crapi-openapi-spec.json
+      - name: End-to-end tests
+        run: python tools/run_tests.py --only e2e
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f deploy/crapi/docker-compose.yml down -v

@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API Graph Guard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #18202b; --muted: #64707d; --line: #e2e6eb;
+    --user: #4f6bed; --token: #d98a00; --service: #16a34a; --endpoint: #7b8794; --shadow: #9333ea;
+    --risk: #dc2626; --warn: #ea8a00; --ok: #16a34a; --edge: #c3cad3; --pred: #0891b2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f141a; --panel: #171e26; --ink: #e6ebf0; --muted: #8b97a4; --line: #26303b;
+      --user: #7d93ff; --token: #f5a524; --service: #34d399; --endpoint: #9aa5b1; --shadow: #c084fc;
+      --risk: #f87171; --warn: #fbbf24; --ok: #4ade80; --edge: #3a4654; --pred: #22d3ee;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 17px; margin: 0; }
+  header .sub { color: var(--muted); font-size: 12px; }
+  .stats { display: flex; gap: 18px; flex-wrap: wrap; margin-left: auto; }
+  .stat b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 12px; padding: 12px; height: calc(100vh - 66px); }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; height: auto; } #graph { height: 70vh; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  #graph { position: relative; overflow: hidden; }
+  #graph svg { width: 100%; height: 100%; display: block; }
+  .legend { position: absolute; left: 12px; bottom: 10px; display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+  .side { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; min-height: 0; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0; padding: 10px 12px 6px; }
+  .card .body { padding: 0 12px 12px; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .pred { color: var(--pred); font-weight: 600; }
+  .tag { font-size: 11px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
+  button { font: inherit; font-size: 13px; padding: 8px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--risk); }
+  button.active { background: var(--risk); color: #fff; border-color: var(--risk); }
+  button.reset { grid-column: 1 / -1; }
+  .item { border-top: 1px solid var(--line); padding: 7px 0; font-size: 13px; }
+  .item:first-child { border-top: 0; }
+  .sev { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; color: #fff; margin-right: 6px; }
+  .sev.critical { background: var(--risk); } .sev.high { background: var(--warn); } .sev.medium { background: var(--endpoint); }
+  .ev { color: var(--muted); font-size: 12px; margin: 2px 0 0 0; padding-left: 14px; }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .muted { color: var(--muted); }
+  .t-attack { color: var(--risk); } .t-action { color: var(--ok); } .t-shadow { color: var(--pred); }
+  #shadow-badge { display: none; margin-left: 6px; font-weight: 600; color: var(--pred); border: 1px solid var(--pred); border-radius: 4px; padding: 0 5px; }
+  #tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; max-width: 320px; box-shadow: 0 4px 16px rgba(0,0,0,.15); display: none; }
+  .node-label { font-size: 10px; fill: var(--muted); pointer-events: none; }
+  .path { font-size: 12px; }
+  .path .arrow { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Cloud-Native API Graph Guard</h1>
+    <div class="sub">Zero-Trust defence via GNNs · watching QuickCart · simulated time <span id="clock" class="mono">-</span><span id="shadow-badge" title="decisions are logged and shown, not applied">SHADOW MODE</span></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="s-events">-</b><span>events in window</span></div>
+    <div class="stat"><b id="s-alerts">-</b><span>alerts</span></div>
+    <div class="stat"><b id="s-rules">-</b><span>gateway rules</span></div>
+    <div class="stat"><b id="s-blocked">-</b><span id="s-blocked-label">requests refused</span></div>
+    <div class="stat"><b id="s-lat">-</b><span>analysis / webhook p50</span></div>
+  </div>
+</header>
+<main>
+  <section class="card" id="graph">
+    <svg></svg>
+    <div class="legend">
+      <span><i style="background:var(--user)"></i>user</span>
+      <span><i style="background:var(--token)"></i>token</span>
+      <span><i style="background:var(--service)"></i>service</span>
+      <span><i style="background:var(--endpoint)"></i>endpoint</span>
+      <span><i style="background:var(--shadow)"></i>shadow API</span>
+      <span><i style="background:none;border:2px solid var(--risk)"></i>risk ≥ 0.6</span>
+      <span><i style="background:none;border:2px dashed var(--pred)"></i>GNN-predicted next hop</span>
+    </div>
+    <div id="tip"></div>
+  </section>
+  <aside class="side">
+    <div class="card"><h2>Launch an attack</h2><div class="body">
+      <div class="buttons">
+        <button data-attack="A" title="Stolen token reads other people's orders (BOLA)">A · BOLA</button>
+        <button data-attack="B" title="Forgotten export API is used (shadow API)">B · Shadow API</button>
+        <button data-attack="C" title="Hacked Product service calls Payment">C · Lateral</button>
+        <button data-attack="D" title="Product exploits Order, then Order abuses its payment access">D · Multi-hop</button>
+        <button class="reset" id="reset">Reset system</button>
+      </div>
+    </div></div>
+    <div class="card"><h2>Incidents: identities · permissions · endpoints · services</h2><div class="body" id="incidents"></div></div>
+    <div class="card"><h2>Attack paths (attack-path GNN)</h2><div class="body" id="paths"></div></div>
+    <div class="card"><h2>Threat analysis</h2><div class="body" id="alerts"></div></div>
+    <div class="card"><h2 id="rules-title">Gateway rules (from webhooks)</h2><div class="body" id="rules"></div></div>
+    <div class="card"><h2>Timeline</h2><div class="body" id="timeline"></div></div>
+  </aside>
+</main>
+<script>
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const colour = d => d.flags && d.flags.includes("shadow API") ? css("--shadow") : css("--" + d.ntype);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+const svg = d3.select("#graph svg");
+const defs = svg.append("defs");
+for (const [id, c] of [["arrow", "--edge"], ["arrow-risk", "--risk"]]) {
+  defs.append("marker").attr("id", id).attr("viewBox", "0 -4 8 8").attr("refX", 16).attr("refY", 0)
+    .attr("markerWidth", 6).attr("markerHeight", 6).attr("orient", "auto")
+    .append("path").attr("d", "M0,-4L8,0L0,4").attr("fill", css(c));
+}
+const root = svg.append("g");
+svg.call(d3.zoom().scaleExtent([0.3, 4]).on("zoom", e => root.attr("transform", e.transform)));
+const linkG = root.append("g"), nodeG = root.append("g"), labelG = root.append("g");
+const tip = document.getElementById("tip");
+
+const sim = d3.forceSimulation()
+  .force("link", d3.forceLink().id(d => d.id).distance(l => l.etype === "owns" ? 25 : 70).strength(0.6))
+  .force("charge", d3.forceManyBody().strength(-160))
+  .force("collide", d3.forceCollide(14))
+  .force("x", d3.forceX().strength(0.04)).force("y", d3.forceY().strength(0.06))
+  .on("tick", () => {
+    linkG.selectAll("line").attr("x1", d => d.source.x).attr("y1", d => d.source.y).attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+    nodeG.selectAll("circle").attr("cx", d => d.x).attr("cy", d => d.y);
+    labelG.selectAll("text").attr("x", d => d.x + 10).attr("y", d => d.y + 3);
+  });
+
+function resize() {
+  const r = document.getElementById("graph").getBoundingClientRect();
+  svg.attr("viewBox", [-r.width / 2, -r.height / 2, r.width, r.height]);
+}
+addEventListener("resize", resize); resize();
+
+const known = new Map();
+function drawGraph(g) {
+  const nodes = g.nodes.filter(n => !n.flags.includes("no traffic") || g.edges.some(e =>
+      (e.source === n.id || e.target === n.id) && e.etype !== "calls" && e.etype !== "owns" && e.path_prob >= 0.5))
+    .map(n => Object.assign(known.get(n.id) || {}, n));
+  known.clear(); nodes.forEach(n => known.set(n.id, n));
+  const predicted = e => e.etype !== "calls" && e.etype !== "owns" && e.path_prob >= 0.5;
+  const ids = new Set(nodes.map(n => n.id));
+  const links = g.edges.filter(e => (e.etype !== "allowed" || predicted(e)) && ids.has(e.source) && ids.has(e.target))
+    .map(e => ({...e}));
+  const r = d => ({user: 6, token: 6, service: 11, endpoint: 8}[d.ntype] + d.risk * 5);
+
+  linkG.selectAll("line").data(links, d => d.source + ">" + d.target).join("line")
+    .attr("stroke", d => predicted(d) ? css("--pred") : d.risk >= 0.6 ? css("--risk") : css("--edge"))
+    .attr("stroke-width", d => predicted(d) ? 2.5 : d.etype === "calls" ? Math.min(1 + Math.log1p(d.count), 5) : 1)
+    .attr("stroke-dasharray", d => predicted(d) ? "6 4" : d.etype === "owns" ? "2 3" : null)
+    .attr("stroke-opacity", d => predicted(d) ? 0.95 : d.etype === "served_by" ? 0.35 : 0.8)
+    .attr("marker-end", d => d.etype === "calls" ? (d.risk >= 0.6 ? "url(#arrow-risk)" : "url(#arrow)") : null);
+
+  nodeG.selectAll("circle").data(nodes, d => d.id).join("circle")
+    .attr("r", r).attr("fill", colour).attr("fill-opacity", d => d.flags.includes("no traffic") ? 0.35 : 1)
+    .attr("stroke", d => d.risk >= 0.6 ? css("--risk") : css("--panel"))
+    .attr("stroke-width", d => d.risk >= 0.6 ? 3 : 1.5)
+    .call(d3.drag()
+      .on("start", (e, d) => { if (!e.active) sim.alphaTarget(0.2).restart(); d.fx = d.x; d.fy = d.y; })
+      .on("drag", (e, d) => { d.fx = e.x; d.fy = e.y; })
+      .on("end", (e, d) => { if (!e.active) sim.alphaTarget(0); d.fx = d.fy = null; }))
+    .on("mousemove", (e, d) => {
+      const box = document.getElementById("graph").getBoundingClientRect();
+      tip.style.display = "block";
+      tip.style.left = Math.min(e.clientX - box.left + 14, box.width - 330) + "px";
+      tip.style.top = (e.clientY - box.top + 14) + "px";
+      tip.innerHTML = `<b>${esc(d.label)}</b> <span class="muted">${d.ntype}</span><br>
+        risk <b>${d.risk.toFixed(2)}</b> <span class="muted">(GNN ${d.gnn_risk.toFixed(2)})</span>
+        ${d.flags.length ? "<br>" + d.flags.map(esc).join(", ") : ""}
+        <div class="ev">${d.explanation.map(esc).join("<br>")}</div>`;
+    })
+    .on("mouseleave", () => tip.style.display = "none");
+
+  labelG.selectAll("text").data(nodes.filter(n => n.ntype !== "token" || n.risk >= 0.6), d => d.id).join("text")
+    .attr("class", "node-label").text(d => d.label.length > 30 ? d.label.slice(0, 29) + "…" : d.label);
+
+  sim.nodes(nodes); sim.force("link").links(links);
+  sim.alpha(Math.max(sim.alpha(), 0.15)).restart();
+}
+
+function list(id, items, render, empty) {
+  document.getElementById(id).innerHTML = items.length ? items.map(render).join("") : `<div class="muted">${empty}</div>`;
+}
+
+async function refresh() {
+  let s;
+  try { s = await (await fetch("/api/state")).json(); } catch { return; }
+  document.getElementById("clock").textContent = s.sim_time;
+  document.getElementById("s-events").textContent = s.stats.events_in_window;
+  document.getElementById("s-alerts").textContent = s.stats.alerts;
+  const shadow = s.shadow_mode;
+  document.getElementById("shadow-badge").style.display = shadow ? "inline" : "none";
+  document.getElementById("s-rules").textContent = shadow ? s.stats.shadow_rules : s.stats.rules;
+  document.getElementById("s-blocked").textContent = shadow ? s.stats.would_block_requests : s.stats.blocked_requests;
+  document.getElementById("s-blocked-label").textContent = shadow ? "would be refused" : "requests refused";
+  document.getElementById("rules-title").textContent = shadow ? "Shadow rules (logged, not applied)" : "Gateway rules (from webhooks, expire after 1 h)";
+  const ms = v => v == null ? "-" : Math.round(v);
+  document.getElementById("s-lat").textContent = `${ms(s.stats.analysis_ms_p50)} / ${ms(s.stats.webhook_ms_p50)} ms`;
+  document.querySelectorAll("[data-attack]").forEach(b => b.classList.toggle("active", b.dataset.attack in s.active_attacks));
+  drawGraph(s.graph);
+  list("incidents", s.incidents.slice(0, 5), i => `<div class="item"><span class="sev ${i.severity}">${i.severity}</span><b>${esc(i.identity)}</b>
+      <span class="muted">risk ${i.risk.toFixed(2)}</span>
+      <div class="ev">${esc(i.summary)}</div>
+      ${i.unauthorized_calls.length ? `<div class="ev">unauthorized: ${i.unauthorized_calls.map(u => esc(u.endpoint) + " ×" + u.calls).join(", ")}</div>` : ""}
+      ${i.sensitive_reachable.length ? `<div class="ev">blast radius: ${i.sensitive_reachable.slice(0, 4).map(esc).join(", ")}</div>` : ""}
+      ${i.recommendations.slice(0, 3).map(r => `<div class="ev">→ ${esc(r)}</div>`).join("")}</div>`,
+    "No compromised identities in the current window.");
+  list("paths", s.attack_paths.slice(0, 5), p => `<div class="item path"><b>p=${p.probability.toFixed(2)}</b>
+      ${p.kind === "predicted" ? '<span class="pred">PREDICTED</span>' : '<span class="tag">observed</span>'}
+      ${p.unauthorized_hop ? '<span class="tag">unauthorized hop</span>' : ""}<br>
+      ${p.hops.map((h, k) => (k ? "" : esc(p.labels[0])) + ` <span class="${h.status === "predicted" ? "pred" : "arrow"}">→</span> ` + esc(h.to)).join("")}</div>`,
+    "No attack paths from risky nodes.");
+  list("alerts", s.alerts, a => `<div class="item"><span class="sev ${a.severity}">${a.severity}</span><b>${esc(a.category)}</b>
+      <div class="mono">${esc(a.label)} · risk ${a.risk.toFixed(2)}</div>
+      <div class="ev">${a.evidence.map(esc).join("<br>")}</div></div>`, "No threats in the current window.");
+  list("rules", shadow ? s.shadow_rules : s.rules, r => `<div class="item"><b>${esc(r.action)}</b>
+      ${shadow ? '<span class="tag">shadow</span>' : ""}
+      <span class="mono">${esc(Object.entries(r).filter(([k]) => !["action","reason","risk","applied_at","expires_at"].includes(k)).map(([k, v]) => `${k}=${v}`).join(" "))}</span>
+      ${r.expires_at ? `<span class="muted">until ${esc(r.expires_at.slice(11, 16))} UTC</span>` : ""}
+      <div class="ev">${esc(r.reason)}</div></div>`, shadow ? "No decisions yet." : "No rules yet. All traffic is allowed.");
+  list("timeline", s.timeline.slice(0, 25), t => `<div class="item t-${t.kind}"><span class="mono muted">${t.sim_time}</span> ${esc(t.text)}</div>`, "");
+}
+
+document.querySelectorAll("[data-attack]").forEach(b => b.onclick = () => fetch("/api/attack/" + b.dataset.attack, {method: "POST"}).then(refresh));
+document.getElementById("reset").onclick = () => fetch("/api/reset", {method: "POST"}).then(refresh);
+refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>

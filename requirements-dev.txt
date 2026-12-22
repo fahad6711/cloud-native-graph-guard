@@ -1,0 +1,11 @@
+# Development / testing tools (not needed to run Graph Guard). Install with:
+#   .venv\Scripts\python -m pip install -r requirements-dev.txt
+-r requirements.txt
+pytest-cov>=5.0      # coverage measurement + gate
+hypothesis>=6.100    # property-based tests for the parsers
+ruff>=0.6            # lint
+mypy>=1.11           # static type check
+bandit>=1.7          # security static analysis (SAST)
+pip-audit>=2.7       # known vulnerabilities in dependencies
+pyflakes>=3.2
+setuptools>=83.0.0   # older versions: PYSEC-2025-49, PYSEC-2026-3447 (found by pip-audit)

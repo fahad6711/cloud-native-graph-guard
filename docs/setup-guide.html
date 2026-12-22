@@ -1,0 +1,494 @@
+<!doctype html>
+<!-- Source of docs/GraphGuard_Setup_and_Run_Guide.pdf. Rebuild with:
+     "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --no-pdf-header-footer
+       --print-to-pdf="docs\GraphGuard_Setup_and_Run_Guide.pdf" "docs\setup-guide.html" -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Graph Guard Setup Guide</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  :root { --ink:#1b2430; --muted:#5b6675; --accent:#0f5c8c; --accent-soft:#e8f1f8; --line:#d5dde6;
+          --code-bg:#f4f6f9; --warn-bg:#fff6e5; --warn-line:#e0a526; --ok-bg:#eaf6ee; --ok-line:#3c9a5f; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "Segoe UI", Calibri, Arial, sans-serif; color: var(--ink); font-size: 9.8pt; line-height: 1.45; margin: 0; background:#fff; }
+  h1, h2, h3 { color: var(--accent); line-height: 1.2; }
+  h2 { font-size: 15pt; margin: 16pt 0 7pt; padding-bottom: 3pt; border-bottom: 2px solid var(--accent); break-after: avoid; }
+  h3 { font-size: 11pt; margin: 11pt 0 4pt; color: var(--ink); break-after: avoid; }
+  p { margin: 5pt 0; }
+  section.page { break-before: page; }
+  section.page > h2:first-child { margin-top: 0; }
+  section.qr pre { font-size: 7.9pt; line-height: 1.34; padding: 5pt 8pt; margin: 3pt 0 5pt; }
+  section.qr h3 { margin: 8pt 0 3pt; }
+  .keep { break-inside: avoid; }
+  a { color: var(--accent); text-decoration: none; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 9pt; background: var(--code-bg); padding: 0 3px; border-radius: 3px; }
+  pre { font-family: Consolas, "Cascadia Mono", monospace; font-size: 8.2pt; line-height: 1.42; background: var(--code-bg);
+        border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 4px; padding: 6pt 8pt; margin: 5pt 0 7pt;
+        white-space: pre; overflow: hidden; break-inside: avoid; }
+  pre .c { color: #6a7685; }
+  pre[data-shell]::before { content: attr(data-shell); display: block; font-family: "Segoe UI", Arial, sans-serif; font-size: 7pt;
+        letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 3pt; }
+  table { width: 100%; border-collapse: collapse; margin: 5pt 0 9pt; font-size: 8.8pt; break-inside: avoid; }
+  table.long { break-inside: auto; } tr { break-inside: avoid; }
+  p + pre, p + table, h3 + pre, h3 + table { break-before: avoid; }
+  th, td { border: 1px solid var(--line); padding: 4pt 6pt; text-align: left; vertical-align: top; }
+  th { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+  td code { white-space: nowrap; }
+  .note, .warn, .ok { border-radius: 4px; padding: 6pt 9pt; margin: 7pt 0; break-inside: avoid; font-size: 9.5pt; }
+  .note { background: var(--accent-soft); border-left: 3px solid var(--accent); }
+  .warn { background: var(--warn-bg); border-left: 3px solid var(--warn-line); }
+  .ok { background: var(--ok-bg); border-left: 3px solid var(--ok-line); }
+  .note b:first-child, .warn b:first-child, .ok b:first-child { display: inline-block; margin-right: 3pt; }
+  ol.steps { padding-left: 16pt; } ol.steps li { margin: 3pt 0; }
+  .muted { color: var(--muted); }
+  /* cover */
+  .cover { height: 255mm; display: flex; flex-direction: column; justify-content: space-between; }
+  .cover .band { background: var(--accent); color: #fff; padding: 26pt 24pt 22pt; border-radius: 6px; margin-top: 36pt; }
+  .cover h1 { color: #fff; font-size: 26pt; margin: 0 0 6pt; }
+  .cover .sub { font-size: 12.5pt; opacity: .92; margin: 0; }
+  .cover .kicker { font-size: 9pt; letter-spacing: .12em; text-transform: uppercase; opacity: .8; margin-bottom: 10pt; }
+  .cover .flow { font-family: Consolas, monospace; font-size: 8.8pt; background: var(--code-bg); border: 1px solid var(--line);
+        border-radius: 4px; padding: 9pt 11pt; white-space: pre; margin: 16pt 0 0; }
+  .cover .meta td { border: none; padding: 2pt 8pt 2pt 0; font-size: 9.5pt; }
+  .cover .meta td:first-child { color: var(--muted); width: 34mm; }
+  .toc { columns: 2; column-gap: 18pt; font-size: 10pt; padding-left: 16pt; margin: 6pt 0; }
+  .toc li { margin: 2pt 0; break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<!-- ================================================================ COVER -->
+<div class="cover">
+  <div>
+    <div class="band">
+      <div class="kicker">Setup &amp; Run Guide</div>
+      <h1>Cloud-Native API Graph Guard</h1>
+      <p class="sub">Zero-Trust API defence with Graph Neural Networks. Everything needed to install the
+      dependencies, run every part of the project, and test it on a new Windows machine.</p>
+    </div>
+    <div class="flow">COLLECT  -&gt;  CONNECT  -&gt;  CHECK          -&gt;  CATCH                 -&gt;  ACT
+telemetry    dynamic      anomaly GNN        alerts, shadow APIs,      Zero-Trust decision -&gt; signed webhook
++ IAM logs   API graph    attack-path GNN    incidents, attack paths   -&gt; gateway / Istio (403/401/429)</div>
+
+    <h3 style="margin-top:20pt">Contents</h3>
+    <ol class="toc">
+      <li>What you can run</li>
+      <li>Requirements</li>
+      <li>Get the project</li>
+      <li>Create the Python environment</li>
+      <li>Install the dependencies</li>
+      <li>Check the installation</li>
+      <li>Part B: QuickCart demo and live dashboard</li>
+      <li>Part C: real AWS logs (flaws.cloud + Stratus)</li>
+      <li>Part D: real microservice (OWASP crAPI + Envoy)</li>
+      <li>Part E: full test process</li>
+      <li>Configuration (environment variables)</li>
+      <li>Troubleshooting</li>
+      <li>Command quick reference</li>
+    </ol>
+  </div>
+  <table class="meta">
+    <tr><td>Project</td><td>B.Tech: Aparna S, David William, Fahad B Muhammed, Bilal Mohammed; guide Prof. Ansha</td></tr>
+    <tr><td>Version</td><td>17 October 2026</td></tr>
+    <tr><td>Tested on</td><td>Windows 11, Python 3.14.7, PyTorch 2.14.1 (CPU), torch-geometric 2.8.1, Docker Compose 5.6</td></tr>
+    <tr><td>Conventions</td><td>Commands are for <b>PowerShell</b>, run from the project folder. Lines starting with <code>#</code> are comments.</td></tr>
+  </table>
+</div>
+
+<!-- ================================================================ 1 -->
+<section class="page">
+<h2>1. What you can run</h2>
+<p>The project has five parts. Part A is needed by all the others; after that, each part is
+independent, so you can stop after any of them.</p>
+<table>
+  <tr><th style="width:24%">Part</th><th>What it shows</th><th style="width:24%">Needs</th><th style="width:13%">Time</th></tr>
+  <tr><td><b>A</b> Install and check</td><td>Python environment, all libraries, the test suite passing</td><td>Python, internet</td><td>15–25 min</td></tr>
+  <tr><td><b>B</b> QuickCart demo and dashboard</td><td>The full loop on a simulated shop: launch attacks A–D in a browser and watch them get detected and blocked</td><td>Part A</td><td>10 min (first run trains the models, about 7 min)</td></tr>
+  <tr><td><b>C</b> Real AWS logs</td><td>Detection on 1.2 million real CloudTrail events (flaws.cloud) and on real attack techniques (Stratus Red Team)</td><td>Part A, 252 MB download</td><td>40–60 min</td></tr>
+  <tr><td><b>D</b> Real microservice</td><td>OWASP crAPI behind an Envoy proxy; real HTTP attacks (BOLA, data exposure, undocumented endpoints) detected from the proxy's logs</td><td>Part A, Docker Desktop, about 1.5 GB of images</td><td>30 min</td></tr>
+  <tr><td><b>E</b> Full test process</td><td>Lint, security scan, dependency audit, unit, integration and end-to-end tests, coverage gate</td><td>Part A (Part D running for the end-to-end stage)</td><td>5 min</td></tr>
+</table>
+
+<div class="note"><b>Tip.</b> For a first look, do Parts A and B only: about 30 minutes, no Docker,
+no large downloads.</div>
+
+<!-- ================================================================ 2 -->
+<h2>2. Requirements</h2>
+<h3>Hardware</h3>
+<table>
+  <tr><th style="width:24%">Item</th><th>Minimum</th><th>Recommended</th></tr>
+  <tr><td>Processor</td><td>64-bit, 4 cores</td><td>8 cores or more (training and analysis run on the CPU)</td></tr>
+  <tr><td>Memory (RAM)</td><td>8 GB</td><td>16 GB (Part D runs eight containers)</td></tr>
+  <tr><td>Free disk</td><td>3 GB for Parts A–B</td><td>6 GB for everything: Python environment 1.2 GB, datasets 0.5 GB, Docker images about 1.5 GB plus Docker's own space</td></tr>
+  <tr><td>Graphics card</td><td colspan="2">Not needed. Everything runs on the CPU.</td></tr>
+</table>
+
+<h3>Software to install first</h3>
+<table>
+  <tr><th style="width:18%">Software</th><th style="width:20%">Version</th><th style="width:16%">Needed for</th><th>Where to get it</th></tr>
+  <tr><td><b>Python</b></td><td>3.11 or newer (tested 3.14.7)</td><td>Everything</td><td><a href="https://www.python.org/downloads/">python.org/downloads</a>. In the installer, tick <b>“Add python.exe to PATH”</b>.</td></tr>
+  <tr><td><b>Docker Desktop</b></td><td>Recent (tested Compose 5.6)</td><td>Part D only</td><td><a href="https://www.docker.com/products/docker-desktop/">docker.com/products/docker-desktop</a>. Start it once and wait until it says <i>Engine running</i>.</td></tr>
+  <tr><td>Git</td><td>Any</td><td>Optional</td><td><a href="https://git-scm.com/">git-scm.com</a>. Only an alternative way to download the Stratus pages in Part C.</td></tr>
+  <tr><td>Web browser</td><td>Any modern one</td><td>Parts B and D</td><td>Edge, Chrome or Firefox, to open the dashboard.</td></tr>
+</table>
+<p>Internet access is needed to install packages and download datasets. Once installed, the dashboard
+runs offline.</p>
+
+<h3>Check what is installed</h3>
+<pre data-shell="PowerShell">py --version              <span class="c"># Python 3.11 or newer</span>
+docker --version          <span class="c"># Part D only</span>
+docker compose version    <span class="c"># Part D only</span></pre>
+</section>
+
+<!-- ================================================================ 3-4 -->
+<section>
+<h2>3. Get the project</h2>
+<p>Copy or unzip the project folder anywhere, for example <code>C:\GraphGuard\project</code>. Then
+open <b>PowerShell</b> and move into it. <b>Every command in this guide runs from this folder.</b></p>
+<pre data-shell="PowerShell">cd C:\GraphGuard\project</pre>
+
+<table>
+  <tr><th style="width:26%">Folder / file</th><th>Contents</th></tr>
+  <tr><td><code>graphguard\</code></td><td>The system: collector, graph builder, both GNNs, threat analysis, Zero-Trust decisions, webhook, gateway, live server and dashboard</td></tr>
+  <tr><td><code>deploy\crapi\</code></td><td>Docker Compose for OWASP crAPI behind Envoy, plus the traffic and attack generators (Part D)</td></tr>
+  <tr><td><code>tests\</code>, <code>tools\run_tests.py</code></td><td>74 automated tests and the one-command test pipeline (Part E)</td></tr>
+  <tr><td><code>requirements.txt</code></td><td>Runtime libraries</td></tr>
+  <tr><td><code>requirements-dev.txt</code></td><td>Testing and analysis tools</td></tr>
+  <tr><td><code>README.md</code>, <code>WORKLOG.md</code>, <code>TESTING.md</code></td><td>Overview, day-by-day results, testing process</td></tr>
+  <tr><td><code>models\</code>, <code>data\</code>, <code>datasets\</code>, <code>reports\</code></td><td>Created as you go: trained models, SQLite databases, downloaded logs, results</td></tr>
+</table>
+
+<h2>4. Create the Python environment</h2>
+<p>A <i>virtual environment</i> keeps the project's libraries in its own <code>.venv</code> folder,
+separate from the rest of the computer.</p>
+<pre data-shell="PowerShell">py -3 -m venv .venv
+.venv\Scripts\python -m pip install --upgrade pip</pre>
+
+<div class="note"><b>No need to “activate”.</b> This guide always calls <code>.venv\Scripts\python</code>
+directly. That avoids PowerShell's <i>“running scripts is disabled on this system”</i> error, which
+<code>.venv\Scripts\Activate.ps1</code> often triggers.</div>
+
+<div class="note"><b>macOS / Linux.</b> Use <code>python3 -m venv .venv</code>, then replace
+<code>.venv\Scripts\python</code> with <code>.venv/bin/python</code> and <code>\</code> with
+<code>/</code> in paths everywhere below.</div>
+</section>
+
+<!-- ================================================================ 5-6 -->
+<section>
+<h2>5. Install the dependencies</h2>
+
+<h3>5a. PyTorch, CPU build (do this first)</h3>
+<pre data-shell="PowerShell">.venv\Scripts\python -m pip install torch --index-url https://download.pytorch.org/whl/cpu</pre>
+<div class="warn"><b>Important.</b> Install PyTorch from the CPU index <i>before</i>
+<code>requirements.txt</code>. Otherwise pip may fetch the much larger GPU (CUDA) build, which this
+project does not use.</div>
+
+<h3>5b. The project's libraries</h3>
+<pre data-shell="PowerShell">.venv\Scripts\python -m pip install -r requirements.txt</pre>
+<p>This installs torch-geometric (graph neural networks), networkx, numpy, pandas, scikit-learn,
+FastAPI and uvicorn (live server), httpx (webhooks), pydantic, PyYAML, psutil and pytest.</p>
+
+<h3>5c. Testing tools (needed for Part E)</h3>
+<pre data-shell="PowerShell">.venv\Scripts\python -m pip install -r requirements-dev.txt</pre>
+<p>This adds pytest-cov (coverage), Hypothesis (property-based tests), ruff (lint), mypy (types),
+bandit (security scan), pip-audit (known vulnerabilities in dependencies) and a patched setuptools.</p>
+
+<h3>5d. Optional</h3>
+<p>To push graphs straight into a running Neo4j database:
+<code>.venv\Scripts\python -m pip install neo4j</code>. Not needed otherwise; Cypher and CSV export
+work without it.</p>
+
+<h2>6. Check the installation</h2>
+<pre data-shell="PowerShell">.venv\Scripts\python -c "import torch, torch_geometric as g; print(torch.__version__, g.__version__)"
+<span class="c"># expected: something like  2.14.1+cpu 2.8.1</span>
+
+.venv\Scripts\python -m pytest</pre>
+<div class="ok"><b>Expected.</b> All tests pass. A few are reported as <i>skipped</i>: one needs the
+Stratus data (Part C), and the end-to-end tests need crAPI running (Part D). Skipped is not failed.
+The first run takes 1–2 minutes because some tests train small models.</div>
+</section>
+
+<!-- ================================================================ 7 -->
+<section class="page">
+<h2>7. Part B: QuickCart demo and live dashboard</h2>
+<p>QuickCart is a simulated online shop (users, login, product, cart, order and payment services). It
+lets you watch the whole system work without any real infrastructure.</p>
+
+<h3>7a. Train the two GNNs (once)</h3>
+<pre data-shell="PowerShell">.venv\Scripts\python -m graphguard.train</pre>
+<p>This creates <code>models\graphguard.pt</code> (anomaly GNN, about 75 s) and
+<code>models\attack_path.pt</code> (attack-path GNN, about 6 min). If you skip this step, the demo
+and dashboard train the models automatically the first time they start.</p>
+
+<h3>7b. Terminal demo</h3>
+<pre data-shell="PowerShell">.venv\Scripts\python -m graphguard.demo</pre>
+<p>Plays the QuickCart story in the terminal: the four attacks, the alerts, incidents, attack paths and
+the gateway refusing the attacker while legitimate users continue.</p>
+
+<h3>7c. Live dashboard</h3>
+<pre data-shell="PowerShell">.venv\Scripts\python -m graphguard.server</pre>
+<p>Open <b><a href="http://127.0.0.1:8000">http://127.0.0.1:8000</a></b> in a browser. Let normal
+traffic run for a few seconds, then press an attack button:</p>
+<table>
+  <tr><th style="width:15%">Button</th><th>Attack</th><th style="width:38%">What you should see</th></tr>
+  <tr><td><b>A · BOLA</b></td><td>A stolen token reads other people's orders</td><td>Token blocked, owner asked to re-authenticate, attacker's IP blocked (after about 3 analyses)</td></tr>
+  <tr><td><b>B · Shadow API</b></td><td>A forgotten, undocumented export endpoint is used</td><td>Shadow API alert, endpoint blocked</td></tr>
+  <tr><td><b>C · Lateral</b></td><td>A hacked Product service calls Payment</td><td>Least-privilege violation, route blocked at once</td></tr>
+  <tr><td><b>D · Multi-hop</b></td><td>Product exploits Order, then Order abuses payments</td><td>The attack-path GNN <i>predicts</i> the takeover of Order before it acts</td></tr>
+</table>
+<p>The right-hand panels show incidents, attack paths, threats, gateway rules (each expires after
+1 hour) and a timeline. Press <b>Reset system</b> to start over, and <b>Ctrl + C</b> in PowerShell to stop.</p>
+
+<h3>7d. Shadow mode (observe without blocking)</h3>
+<pre data-shell="PowerShell">$env:GG_SHADOW = "1"
+.venv\Scripts\python -m graphguard.server
+Remove-Item Env:GG_SHADOW     <span class="c"># afterwards: back to normal (enforcing) mode</span></pre>
+<p>In shadow mode every decision is logged and shown as <i>“would be refused”</i>, but none is
+applied. This is how a new deployment is checked for false blocks before enforcement is switched on.</p>
+
+<h3>7e. Metrics on simulated data</h3>
+<pre data-shell="PowerShell">.venv\Scripts\python -m graphguard.evaluate     <span class="c"># detection metrics  -> reports\evaluation.json</span>
+.venv\Scripts\python -m graphguard.benchmark    <span class="c"># speed and scaling  -> reports\benchmark.md</span></pre>
+</section>
+
+<!-- ================================================================ 8 -->
+<section>
+<h2>8. Part C: real AWS logs</h2>
+<p>Two public datasets: the <b>flaws.cloud</b> CloudTrail logs (about 1.9 million records, real
+attackers using leaked keys) and the <b>Stratus Red Team</b> detonation logs (real CloudTrail
+recorded while running AWS attack techniques).</p>
+
+<h3>8a. Download flaws.cloud (252 MB)</h3>
+<pre data-shell="PowerShell">New-Item -ItemType Directory -Force datasets\flaws | Out-Null
+curl.exe -L -o datasets\flaws_cloudtrail_logs.tar `
+    https://summitroute.com/downloads/flaws_cloudtrail_logs.tar
+tar -xf datasets\flaws_cloudtrail_logs.tar -C datasets\flaws
+<span class="c"># result: datasets\flaws\flaws_cloudtrail_logs\flaws_cloudtrail00.json.gz ... (20 files)</span>
+Remove-Item datasets\flaws_cloudtrail_logs.tar   <span class="c"># optional: free 252 MB</span></pre>
+<p class="muted">A backtick <code>`</code> at the end of a line continues the command on the next line, so every block can be copied and pasted as it is. Source: Summit Route's flaws.cloud CloudTrail dataset. <code>curl.exe</code> and
+<code>tar</code> are built into Windows 10 and 11.</p>
+
+<h3>8b. Download the Stratus Red Team attack logs (about 4 MB)</h3>
+<pre data-shell="PowerShell">curl.exe -L -o $env:TEMP\stratus.zip `
+    https://github.com/DataDog/stratus-red-team/archive/refs/heads/main.zip
+Expand-Archive $env:TEMP\stratus.zip -DestinationPath $env:TEMP\stratus -Force
+New-Item -ItemType Directory -Force datasets\stratus | Out-Null
+Copy-Item -Destination datasets\stratus\ `
+    -Path $env:TEMP\stratus\stratus-red-team-main\docs\attack-techniques\AWS\aws.*.md
+<span class="c"># result: datasets\stratus\aws.&lt;tactic&gt;.&lt;technique&gt;.md  (one page per AWS technique)</span></pre>
+<p class="muted">Source: github.com/DataDog/stratus-red-team (Apache-2.0). Graph Guard reads the
+“View raw detonation logs” section of each page.</p>
+
+<h3>8c. Run Graph Guard on flaws.cloud</h3>
+<pre data-shell="PowerShell"><span class="c"># 1. Stream the logs into a SQLite database (a few minutes)</span>
+.venv\Scripts\python -m graphguard.analyze_logs ingest --format cloudtrail `
+    --input "datasets/flaws/flaws_cloudtrail_logs/*.json.gz" --db data/flaws.db
+
+<span class="c"># 2. Learn the baseline (first 30 % of the timeline) and train the anomaly GNN (about 4 min)</span>
+.venv\Scripts\python -m graphguard.analyze_logs train --db data/flaws.db `
+    --out models/flaws --window-hours 6
+
+<span class="c"># 3. Fine-tune the attack-path GNN on real attack techniques (needs datasets\stratus)</span>
+.venv\Scripts\python -m graphguard.realattacks finetune --db data/flaws.db --model models/flaws
+
+<span class="c"># 4. Analyse every later window; 60 injected attacks measure precision and recall (5-10 min)</span>
+.venv\Scripts\python -m graphguard.analyze_logs detect --db data/flaws.db --model models/flaws `
+    --out reports/flaws --inject 60
+
+<span class="c"># 5. Evaluate on real attack techniques never seen in training</span>
+.venv\Scripts\python -m graphguard.realattacks evaluate --db data/flaws.db --model models/flaws `
+    --out reports/real_attacks/plain</pre>
+<p>Results: <code>reports\flaws\summary.md</code> and
+<code>reports\real_attacks\plain\summary.json</code>. Optional robust training for polluted baselines:
+add <code>--trim 0.1</code> to step 2 with a different <code>--out</code> folder.</p>
+<div class="note"><b>Re-running.</b> <code>ingest</code> refuses a database that already holds
+events. Delete <code>data\flaws.db</code> first to start again.</div>
+</section>
+
+<!-- ================================================================ 9 -->
+<section>
+<h2>9. Part D: real microservice (OWASP crAPI + Envoy)</h2>
+<p>OWASP crAPI is a deliberately vulnerable car-dealership app made of microservices. Here it runs behind
+an <b>Envoy</b> proxy that writes one JSON log line per request; Graph Guard analyses those logs.
+Envoy listens on <code>localhost:8080</code>.</p>
+
+<div class="warn"><b>Before you start.</b> Docker Desktop must be running. Ports 8080, 8025 and 9901
+must be free. The first start downloads about 1.5 GB of images: envoyproxy/envoy, crapi-identity,
+crapi-community, crapi-workshop, crapi-web, crapi mailhog, postgres:14 and mongo:4.4.</div>
+
+<h3>9a. Start the stack (one command)</h3>
+<pre data-shell="PowerShell">docker compose -f deploy\crapi\docker-compose.yml up -d --wait
+docker compose -f deploy\crapi\docker-compose.yml ps     <span class="c"># all services "running" / "healthy"</span></pre>
+<p>The first start takes 2–3 minutes while the databases initialise.</p>
+
+<h3>9b. Generate normal traffic, then the attacks</h3>
+<pre data-shell="PowerShell"><span class="c"># clean slate for a new run (skip on the very first run)</span>
+Clear-Content deploy\crapi\logs\access.log
+Remove-Item data\crapi.db -ErrorAction SilentlyContinue
+
+<span class="c"># 5 users sign up, onboard their cars and use the app for 5 minutes (the baseline)</span>
+.venv\Scripts\python deploy\crapi\traffic.py --users 5 --minutes 5 --delay 0.5
+
+<span class="c"># crAPI's challenges as real HTTP: data exposure, BOLA, undocumented admin endpoints</span>
+.venv\Scripts\python deploy\crapi\attack.py --intensity 40</pre>
+<p>Every attack request carries an <code>X-GG-Attack</code> header so the results can be scored.
+Graph Guard does not use this header to detect anything.</p>
+
+<h3>9c. Run Graph Guard on the proxy's logs</h3>
+<pre data-shell="PowerShell">.venv\Scripts\python -m graphguard.analyze_logs ingest --format envoy `
+    --input "deploy/crapi/logs/access.log" --db data/crapi.db
+
+.venv\Scripts\python -m graphguard.analyze_logs train --db data/crapi.db --out models/crapi `
+    --window-hours 0.0167 --baseline-fraction 0.55 `
+    --openapi deploy/crapi/crapi-openapi-spec.json --openapi-service crapi_web
+
+.venv\Scripts\python -m graphguard.analyze_logs detect --db data/crapi.db --model models/crapi `
+    --out reports/crapi --labeled</pre>
+<table>
+  <tr><th style="width:30%">Option</th><th>Meaning</th></tr>
+  <tr><td><code>--window-hours 0.0167</code></td><td>One-minute analysis windows (the whole run lasts only minutes)</td></tr>
+  <tr><td><code>--baseline-fraction 0.55</code></td><td>The first 55 % of the timeline is the normal baseline. <b>It must end before the first attack.</b> With 5 minutes of traffic followed by the attacks, 0.55 is right; with other timings, use (traffic minutes ÷ total minutes) minus a margin.</td></tr>
+  <tr><td><code>--openapi …</code></td><td>Uses crAPI's own API specification as the list of documented endpoints</td></tr>
+  <tr><td><code>--labeled</code></td><td>Scores the attack labels in the logs: precision and recall per attack</td></tr>
+</table>
+<p>Results: <code>reports\crapi\summary.md</code>. Handy pages while it runs:
+MailHog (crAPI's mailbox) at <a href="http://localhost:8025">localhost:8025</a>, Envoy admin at
+<a href="http://localhost:9901">localhost:9901</a>.</p>
+
+<h3>9d. Stop the stack</h3>
+<pre data-shell="PowerShell">docker compose -f deploy\crapi\docker-compose.yml down       <span class="c"># stop, keep crAPI's data</span>
+docker compose -f deploy\crapi\docker-compose.yml down -v    <span class="c"># stop and delete crAPI's data</span></pre>
+</section>
+
+<!-- ================================================================ 10 -->
+<section>
+<h2>10. Part E: full test process</h2>
+<p>One command runs every stage, cheapest first, and stops the build if a gating stage fails. The
+same stages run in CI (<code>.github\workflows\ci.yml</code>).</p>
+<pre data-shell="PowerShell">.venv\Scripts\python tools\run_tests.py            <span class="c"># all stages</span>
+.venv\Scripts\python tools\run_tests.py --fast     <span class="c"># without the network audit and live e2e</span>
+.venv\Scripts\python tools\run_tests.py --only lint,unit</pre>
+
+<table>
+  <tr><th style="width:15%">Stage</th><th style="width:32%">Tool</th><th style="width:11%">Gating</th><th>Checks</th></tr>
+  <tr><td>lint</td><td>ruff</td><td>yes</td><td>Undefined names, unused code, bug-prone patterns</td></tr>
+  <tr><td>security</td><td>bandit</td><td>yes</td><td>Injection, weak cryptography, unsafe calls</td></tr>
+  <tr><td>deps</td><td>pip-audit</td><td>advisory</td><td>Known vulnerabilities in installed packages (needs internet)</td></tr>
+  <tr><td>types</td><td>mypy</td><td>advisory</td><td>Type errors (the older code is untyped, so it reports only)</td></tr>
+  <tr><td>unit</td><td>pytest + Hypothesis</td><td>yes</td><td>Each component, plus property tests with random inputs</td></tr>
+  <tr><td>integration</td><td>pytest</td><td>yes</td><td>Whole flows: real-log pipeline, live loop, HTTP API, webhooks</td></tr>
+  <tr><td>e2e</td><td>pytest</td><td>yes</td><td>Real requests through the live crAPI + Envoy stack (skipped if it is not running)</td></tr>
+  <tr><td>coverage</td><td>coverage.py</td><td>≥ 80 %</td><td>Share of code branches exercised by the tests</td></tr>
+</table>
+<p>Results are written to <code>reports\tests\</code>: <code>summary.md</code>, JUnit XML per stage
+and an HTML coverage report (<code>reports\tests\htmlcov\index.html</code>).</p>
+<div class="note"><b>For the end-to-end stage</b>, start crAPI and train <code>models\crapi</code>
+first (Part D, steps 9a–9c). Without them those tests are skipped, not failed.</div>
+
+<h3>After changing the anomaly-scoring code</h3>
+<p>Saved models keep thresholds calibrated for the old scoring. Recalibrate them, without retraining:</p>
+<pre data-shell="PowerShell">.venv\Scripts\python -m graphguard.analyze_logs recalibrate --db data/crapi.db --model models/crapi
+.venv\Scripts\python -m graphguard.analyze_logs recalibrate --db data/flaws.db --model models/flaws</pre>
+<p>A model trained with <code>--trim</code> must be retrained instead; the command refuses it.</p>
+
+<!-- ================================================================ 11 -->
+<h2>11. Configuration (environment variables)</h2>
+<p>All are optional. Set one in PowerShell with <code>$env:NAME = "value"</code> before starting the
+program, and remove it with <code>Remove-Item Env:NAME</code>.</p>
+<table>
+  <tr><th style="width:27%">Variable</th><th style="width:25%">Default</th><th>Effect</th></tr>
+  <tr><td><code>GG_SHADOW</code></td><td>off</td><td><code>1</code>: log and show decisions, apply none</td></tr>
+  <tr><td><code>GG_RULE_TTL</code></td><td><code>3600</code> (1 hour)</td><td>Seconds before a gateway rule expires; <code>0</code> = never</td></tr>
+  <tr><td><code>GG_PORT</code></td><td><code>8000</code></td><td>Port of the dashboard and API</td></tr>
+  <tr><td><code>GG_WEBHOOK_SECRET</code></td><td>random each start</td><td>Shared secret that signs webhooks; set the same value on both sides in a real deployment</td></tr>
+  <tr><td><code>GG_WEBHOOK_URL</code></td><td>the server's own <code>/gateway/rules</code></td><td>Where decisions are sent</td></tr>
+  <tr><td><code>GG_DB_PATH</code></td><td>none</td><td>SQLite file in which to keep live telemetry and decisions</td></tr>
+  <tr><td><code>GG_ISTIO_NAMESPACE</code></td><td><code>quickcart</code></td><td>Namespace used in exported Istio policies</td></tr>
+  <tr><td><code>GG_MODEL_PATH</code>, <code>GG_PATH_MODEL_PATH</code></td><td><code>models\graphguard.pt</code>, <code>models\attack_path.pt</code></td><td>Model files for the dashboard and demo</td></tr>
+  <tr><td><code>CRAPI_URL</code>, <code>CRAPI_MAILHOG</code>, <code>CRAPI_ENVOY_ADMIN</code></td><td><code>localhost:8080</code>, <code>:8025</code>, <code>:9901</code></td><td>Where the crAPI traffic and attack scripts connect</td></tr>
+</table>
+</section>
+
+<!-- ================================================================ 12 -->
+<section>
+<h2>12. Troubleshooting</h2>
+<table class="long">
+  <tr><th style="width:38%">Problem</th><th>Fix</th></tr>
+  <tr><td><code>py</code> or <code>python</code> “is not recognized”</td><td>Re-run the Python installer, choose <i>Modify</i>, and tick <i>Add Python to environment variables</i>. Then open a new PowerShell window.</td></tr>
+  <tr><td>pip downloads a 2 GB+ PyTorch with CUDA</td><td>Step 5a was skipped. Run <code>.venv\Scripts\python -m pip uninstall -y torch</code>, then step 5a, then 5b.</td></tr>
+  <tr><td>“running scripts is disabled on this system”</td><td>You tried to activate the environment. Don't: call <code>.venv\Scripts\python</code> directly, as this guide does.</td></tr>
+  <tr><td>Dashboard: port 8000 already in use</td><td><code>$env:GG_PORT = "8001"</code>, start again, open <code>http://127.0.0.1:8001</code>.</td></tr>
+  <tr><td>Dashboard takes minutes to start the first time</td><td>Normal: it is training the missing models once (about 7 minutes). Or run step 7a first.</td></tr>
+  <tr><td><code>ingest</code>: “already holds N events”</td><td>Delete the <code>.db</code> file in <code>data\</code> to re-ingest.</td></tr>
+  <tr><td><code>train</code>: “holds no events”</td><td>Run <code>ingest</code> first, and check that <code>--input</code> matches your files.</td></tr>
+  <tr><td><code>no input files match</code></td><td>The download or extraction did not land where expected; compare with the result lines in step 8a.</td></tr>
+  <tr><td>Docker: “error during connect” / pipe not found</td><td>Start Docker Desktop and wait until it reports <i>Engine running</i>.</td></tr>
+  <tr><td>crAPI services restarting or unhealthy</td><td>Wait 2–3 minutes. Check <code>docker compose -f deploy\crapi\docker-compose.yml ps</code> and <code>... logs crapi-identity</code>. Give Docker at least 4 GB of memory (Docker Desktop, Settings, Resources).</td></tr>
+  <tr><td><code>traffic.py</code>: “crAPI not reachable”</td><td>The stack is not ready yet. <a href="http://localhost:9901/ready">localhost:9901/ready</a> must answer <code>LIVE</code>.</td></tr>
+  <tr><td>Port 8080, 8025 or 9901 in use</td><td>Stop the other program, or change the left-hand port numbers in <code>deploy\crapi\docker-compose.yml</code> (and set <code>CRAPI_URL</code> to match).</td></tr>
+  <tr><td>crAPI <code>detect</code> scores no attacks</td><td>The baseline swallowed the attacks. Lower <code>--baseline-fraction</code> so the baseline ends before <code>attack.py</code> started, and run <code>train</code> again.</td></tr>
+  <tr><td>Tests reported as “skipped”</td><td>Expected without the Stratus data (Part C) or without crAPI running (Part D). Skipped is not failed.</td></tr>
+  <tr><td><code>tools\run_tests.py</code>: “No module named ruff” (or similar)</td><td>Install the testing tools: step 5c.</td></tr>
+  <tr><td>A download times out</td><td>Run the same command again; pip and curl resume cleanly. Behind a company proxy, set <code>HTTPS_PROXY</code>.</td></tr>
+</table>
+</section>
+
+<!-- ================================================================ 13 -->
+<section class="page qr">
+<h2>13. Command quick reference</h2>
+<h3>Install (once)</h3>
+<pre>py -3 -m venv .venv
+.venv\Scripts\python -m pip install --upgrade pip
+.venv\Scripts\python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest</pre>
+
+<h3>Part B: QuickCart</h3>
+<pre>.venv\Scripts\python -m graphguard.train
+.venv\Scripts\python -m graphguard.demo
+.venv\Scripts\python -m graphguard.server          <span class="c"># then open http://127.0.0.1:8000</span></pre>
+
+<h3>Part C: real AWS logs (after the downloads in 8a and 8b)</h3>
+<pre>.venv\Scripts\python -m graphguard.analyze_logs ingest --format cloudtrail `
+    --input "datasets/flaws/flaws_cloudtrail_logs/*.json.gz" --db data/flaws.db
+.venv\Scripts\python -m graphguard.analyze_logs train --db data/flaws.db `
+    --out models/flaws --window-hours 6
+.venv\Scripts\python -m graphguard.realattacks finetune --db data/flaws.db --model models/flaws
+.venv\Scripts\python -m graphguard.analyze_logs detect --db data/flaws.db --model models/flaws `
+    --out reports/flaws --inject 60
+.venv\Scripts\python -m graphguard.realattacks evaluate --db data/flaws.db --model models/flaws `
+    --out reports/real_attacks/plain</pre>
+
+<h3>Part D: crAPI + Envoy</h3>
+<pre>docker compose -f deploy\crapi\docker-compose.yml up -d --wait
+.venv\Scripts\python deploy\crapi\traffic.py --users 5 --minutes 5 --delay 0.5
+.venv\Scripts\python deploy\crapi\attack.py --intensity 40
+.venv\Scripts\python -m graphguard.analyze_logs ingest --format envoy `
+    --input "deploy/crapi/logs/access.log" --db data/crapi.db
+.venv\Scripts\python -m graphguard.analyze_logs train --db data/crapi.db --out models/crapi `
+    --window-hours 0.0167 --baseline-fraction 0.55 `
+    --openapi deploy/crapi/crapi-openapi-spec.json --openapi-service crapi_web
+.venv\Scripts\python -m graphguard.analyze_logs detect --db data/crapi.db --model models/crapi `
+    --out reports/crapi --labeled
+docker compose -f deploy\crapi\docker-compose.yml down</pre>
+
+<h3>Part E: tests</h3>
+<pre>.venv\Scripts\python tools\run_tests.py              <span class="c"># or --fast</span></pre>
+
+<h3>Where the results are</h3>
+<table>
+  <tr><th style="width:42%">File</th><th>Contents</th></tr>
+  <tr><td><code>reports\evaluation.json</code>, <code>reports\benchmark.md</code></td><td>QuickCart detection metrics; performance and scalability</td></tr>
+  <tr><td><code>reports\flaws\summary.md</code></td><td>flaws.cloud: alerts, decisions, flagged identities, precision / recall</td></tr>
+  <tr><td><code>reports\real_attacks\plain\summary.json</code></td><td>Real Stratus attack techniques: share of attackers caught</td></tr>
+  <tr><td><code>reports\crapi\summary.md</code></td><td>crAPI: detection per attack, false alarms, latency</td></tr>
+  <tr><td><code>reports\tests\summary.md</code></td><td>Latest test-pipeline run</td></tr>
+  <tr><td><code>WORKLOG.md</code></td><td>Every result, day by day, with the issues found and fixed</td></tr>
+</table>
+</section>
+
+</body>
+</html>
